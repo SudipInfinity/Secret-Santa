@@ -1,70 +1,101 @@
-# Getting Started with Create React App
+# 🎄 Secret Santa
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+A festive Secret Santa gift-exchange organizer built with **Next.js** (App Router). It draws names, keeps the rules in one place, and emails every participant a private reveal link.
 
-## Available Scripts
+## Features
 
-In the project directory, you can run:
+- Add participants (name + optional email)
+- Set a minimum budget (NPR), exchange date and custom rules
+- Generate a random draw where nobody is assigned to themselves
+- Automatically email each participant their personal reveal link (with a Christmas HTML template)
+- Reveal page with a flying-Santa animation, the drawn name and the exchange details
+- Organizer data is saved server-side as JSON, so it survives refreshes and restarts
+- Festive extras: falling snow, twinkling lights, bunting, confetti and candy-cane ribbons
+- Fully responsive, with `prefers-reduced-motion` support
 
-### `npm start`
+## Tech stack
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+| Layer | Tool |
+| --- | --- |
+| Framework | Next.js 16 (App Router) |
+| UI | React 19, Tailwind CSS 3, lucide-react icons |
+| Animation | GSAP + custom Tailwind animations |
+| Email | Nodemailer over Gmail SMTP |
+| Fonts | Fraunces + Inter via `next/font` |
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+## Getting started (local)
 
-### `npm test`
+Requires **Node.js 20.9+**.
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```bash
+npm install
+cp .env.example .env.local   # then fill in your Gmail app password (see below)
+npm run dev
+```
 
-### `npm run build`
+Open [http://localhost:3000](http://localhost:3000).
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## Email setup (Gmail)
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+Invitations are emailed to every participant with an email address when you generate the draw.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+1. Enable 2-Step Verification on your Google account
+2. Create a Gmail **App Password** at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords)
+3. Copy `.env.example` to `.env.local` and fill in:
+   ```
+   GMAIL_USER=you@gmail.com
+   GMAIL_APP_PASSWORD=your-16-character-app-password
+   ```
+4. Restart the server
 
-### `npm run eject`
+If email isn't configured, the organizer page shows the error and you can still share links manually from the saved JSON (`/api/state`).
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+## Production
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+```bash
+npm ci
+npm run build
+npm start              # port 3000; use `npm start -- -p 4000` to change
+```
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+Checklist before going live:
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+- Set `GMAIL_USER` and `GMAIL_APP_PASSWORD` (`.env.local` or, preferably, real environment variables from your process manager)
+- Keep `data/` on persistent storage and back it up - `data/secret-santa.json` is the only copy of the organizer's saved exchange
+- Run on a Node server (`next start`), not static hosting: the JSON store and email API need the Node runtime
+- Reveal links use the URL you open the app from, so generate the links from the production domain (not `localhost`) before emailing them
 
-## Learn More
+### Security note
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+There is no login. Anyone who can reach the deployment can open the organizer page or read `/api/state`. If it will be publicly reachable, put it behind basic auth (e.g. a reverse proxy) or add an admin password.
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+## Data & persistence
 
-### Code Splitting
+- `GET /api/state` - current saved exchange
+- `POST /api/state` - save the whole exchange
+- `DELETE /api/state` - wipe it ("Start over" button)
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+Data is stored in `data/secret-santa.json` (gitignored) with a `localStorage` mirror as an offline fallback.
 
-### Analyzing the Bundle Size
+## Project structure
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+```
+app/
+  layout.js          Root layout, metadata and fonts
+  page.js            Home route (renders the app inside Suspense)
+  globals.css        Tailwind directives, snow keyframes, candy-cane ribbon
+  api/
+    state/route.js       GET / POST / DELETE exchange state (JSON file)
+    send-links/route.js  Sends invitation emails via Gmail SMTP
+components/
+  SecretSantaApp.js  Main client component (organizer + reveal views)
+  Snowflakes.js      Falling-snow effect (client-only)
+  ChristmasLights.js Twinkling light string
+  Bunting.js         Festive flag banner
+lib/
+  store.js           JSON file persistence
+  email-template.mjs Christmas HTML email
+public/              Static assets (icons, logos, manifest, robots.txt)
+tailwind.config.js   Palette ("Christmas Eve" light theme) and animations
+data/                Runtime data (gitignored)
+```
