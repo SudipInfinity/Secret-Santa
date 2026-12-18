@@ -4,7 +4,7 @@ A festive Secret Santa gift-exchange organizer built with **Next.js** (App Route
 
 ## Features
 
-- Add participants (name + optional email)
+- Add participants (name + email) - one by one or imported from a CSV file
 - Set a minimum budget (NPR), exchange date and custom rules
 - Generate a random draw where nobody is assigned to themselves
 - Automatically email each participant their personal reveal link (with a Christmas HTML template)

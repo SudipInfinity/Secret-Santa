@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import gsap from 'gsap';
-import { Sparkles, Gift, Users, Calendar, Plus, Trash2, Star, LoaderCircle, MailCheck, MailX } from 'lucide-react';
+import { Sparkles, Gift, Users, Calendar, Plus, Trash2, Star, LoaderCircle, MailCheck, MailX, Upload } from 'lucide-react';
 import Snowflakes from './Snowflakes';
 import ChristmasLights from './ChristmasLights';
 import Bunting from './Bunting';
+import { parseCsv } from '../lib/csv.mjs';
 
 const DATA_KEY = 'secretSantaData';
 const ASSIGNMENTS_KEY = 'secretSantaAssignments';
@@ -97,6 +98,7 @@ const SecretSantaApp = () => {
   const [emailSending, setEmailSending] = useState(false); // Are invitation emails being sent?
   const [emailResults, setEmailResults] = useState(null); // Per-participant email results
   const [emailError, setEmailError] = useState(''); // Email sending error message
+  const [csvMessage, setCsvMessage] = useState(''); // Feedback from the CSV import
   const santaRef = useRef(null); // Flying Santa sleigh for the reveal
   const revealedCardRef = useRef(null); // Match card that wipes open
 
@@ -211,18 +213,68 @@ const SecretSantaApp = () => {
     confettiTimeout.current = setTimeout(() => setConfetti([]), 4500);
   };
 
-  // Function to add a new participant
+  // Function to add a new participant (name and email are required)
   const addParticipant = () => {
-    if (newName.trim()) {
-      setParticipants([...participants, { name: newName.trim(), email: newEmail.trim() }]);
-      setNewName('');
-      setNewEmail('');
+    const name = newName.trim();
+    const email = newEmail.trim();
+    if (!name) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      alert('Please enter a valid email address.');
+      return;
     }
+    setParticipants([...participants, { name, email }]);
+    setNewName('');
+    setNewEmail('');
   };
 
   // Function to remove a participant
   const removeParticipant = (index) => {
     setParticipants(participants.filter((_, i) => i !== index));
+  };
+
+  // Import participants from a CSV file (columns: name, email)
+  const importCsv = async (event) => {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = ''; // Allow importing the same file again
+    if (!file) return;
+
+    const rows = parseCsv(await file.text());
+    const isValidEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+    const imported = [];
+    let skipped = 0;
+
+    rows.forEach((row, index) => {
+      const name = (row[0] || '').trim();
+      const email = (row[1] || '').trim();
+      // Skip a header row like "name,email"
+      if (index === 0 && /^name$/i.test(name) && /^e-?mail$/i.test(email)) return;
+      if (!name || !isValidEmail(email)) {
+        skipped++;
+        return;
+      }
+      imported.push({ name, email });
+    });
+
+    const seen = new Set(participants.map((p) => `${p.name}|${p.email}`.toLowerCase()));
+    const fresh = [];
+    let duplicates = 0;
+    imported.forEach((p) => {
+      const key = `${p.name}|${p.email}`.toLowerCase();
+      if (seen.has(key)) {
+        duplicates++;
+        return;
+      }
+      seen.add(key);
+      fresh.push(p);
+    });
+
+    if (fresh.length > 0) setParticipants([...participants, ...fresh]);
+
+    const parts = [`Imported ${fresh.length} participant${fresh.length === 1 ? '' : 's'}`];
+    if (duplicates > 0) parts.push(`${duplicates} duplicate${duplicates === 1 ? '' : 's'} skipped`);
+    if (skipped > 0) parts.push(`${skipped} invalid row${skipped === 1 ? '' : 's'} skipped`);
+    setCsvMessage(`${parts.join(', ')}.`);
   };
 
   // Function to generate random assignments
@@ -669,7 +721,7 @@ const SecretSantaApp = () => {
               />
               <input
                 type="email"
-                placeholder="Email (optional)"
+                placeholder="Email"
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && addParticipant()}
@@ -679,6 +731,25 @@ const SecretSantaApp = () => {
                 <Plus className="h-4 w-4" />
                 Add
               </button>
+            </div>
+
+            <div className="mb-5">
+              <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-pine-900/15 bg-white px-4 py-3 text-sm font-semibold text-pine-900/70 transition hover:border-gold/50 hover:bg-amber-50/60">
+                <Upload className="h-4 w-4" />
+                Import participants from CSV
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={importCsv}
+                  className="hidden"
+                />
+              </label>
+              <p className="mt-1.5 text-center text-[11px] text-pine-900/40">
+                CSV columns: name, email
+              </p>
+              {csvMessage && (
+                <p className="mt-1.5 text-center text-xs font-medium text-emerald-600">{csvMessage}</p>
+              )}
             </div>
 
             <div className="space-y-2">
