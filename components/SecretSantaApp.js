@@ -154,7 +154,7 @@ const SecretSantaApp = () => {
     fetch('/api/state', { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
       .then((stored) => {
-        if (active && hasExchangeContent(stored)) setServerState(stored);
+        if (active && stored && Object.keys(stored).length > 0) setServerState(stored);
       })
       .catch(() => {});
     return () => {
