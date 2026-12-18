@@ -17,7 +17,7 @@ const description =
   'Draw names, set the rules and share private reveal links for your Secret Santa gift exchange.';
 
 export const metadata = {
-  title: '🎄 Secret Santa',
+  title: 'Secret Santa',
   description,
   manifest: '/manifest.json',
   icons: {
