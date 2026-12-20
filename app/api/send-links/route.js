@@ -18,7 +18,7 @@ export async function POST(request) {
     );
   }
 
-  const { recipients = [], budget = '', exchangeDate = '', customRules = '' } = await request.json();
+  const { recipients = [] } = await request.json();
 
   const transporter = nodemailer.createTransport({
     service: 'gmail',
@@ -42,9 +42,6 @@ export async function POST(request) {
         html: buildEmailHtml({
           name: recipient.name,
           link: recipient.link,
-          budget,
-          exchangeDate,
-          customRules,
         }),
       });
       results.push({ name: recipient.name, email: recipient.email, sent: true });

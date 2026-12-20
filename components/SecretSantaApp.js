@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import gsap from 'gsap';
-import { Sparkles, Gift, Users, Calendar, Plus, Trash2, Star, LoaderCircle, MailCheck, MailX, Upload } from 'lucide-react';
+import { Sparkles, Gift, Users, Calendar, Plus, Trash2, LoaderCircle, MailCheck, MailX, Upload } from 'lucide-react';
 import Snowflakes from './Snowflakes';
 import ChristmasLights from './ChristmasLights';
 import Bunting from './Bunting';
@@ -90,6 +90,7 @@ const SecretSantaApp = () => {
   const [generatedLinks, setGeneratedLinks] = useState([]); // Generated shareable links
   const [revealId, setRevealId] = useState(''); // ID from URL for reveal page
   const [revealed, setRevealed] = useState(false); // Has the gift been revealed?
+  const [rulesExpanded, setRulesExpanded] = useState(false); // Show the full rules text on the reveal card
   const [confetti, setConfetti] = useState([]); // Celebration confetti pieces
   const confettiTimeout = useRef(null); // Timer that clears the confetti
   const [revealing, setRevealing] = useState(false); // Gift unwrap animation in progress?
@@ -346,9 +347,6 @@ const SecretSantaApp = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           recipients: links.map((l) => ({ name: l.name, email: l.email, link: l.link })),
-          budget,
-          exchangeDate,
-          customRules,
         }),
       });
       const data = await response.json();
@@ -429,14 +427,23 @@ const SecretSantaApp = () => {
     return () => context.revert();
   }, [revealing]);
 
-  // Wipe the match card open from left to right
+  // Slide the match card in from the left, following Santa's flight.
+  // (No clip-path here on purpose: clipping would hide the card's shadow
+  // until the animation ends.)
   useEffect(() => {
     if (!revealed || !revealedCardRef.current) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const tween = gsap.fromTo(
       revealedCardRef.current,
-      { clipPath: 'inset(0% 100% 0% 0%)', scale: 0.98 },
-      { clipPath: 'inset(0% 0% 0% 0%)', scale: 1, duration: 1.1, ease: 'power3.out' }
+      { opacity: 0, x: -32, scale: 0.97 },
+      {
+        opacity: 1,
+        x: 0,
+        scale: 1,
+        duration: 0.9,
+        ease: 'power3.out',
+        onComplete: () => gsap.set(revealedCardRef.current, { clearProps: 'transform,opacity' }),
+      }
     );
     return () => tween.kill();
   }, [revealed]);
@@ -555,69 +562,78 @@ const SecretSantaApp = () => {
                 {/* Ribbon header */}
                 <div className="h-2.5 bg-gradient-to-r from-red-500 via-rose-500 to-red-600" />
 
-                <div className="px-5 pb-8 pt-6 sm:px-8">
-                  <p className="text-[11px] italic text-pine-900/45">
-                    🤫 Remember: Keep it secret, keep it magical!
-                  </p>
-
-                  <div className="mt-5 flex items-center justify-center gap-3">
-                    <span className="h-px w-10 bg-pine-900/15" />
-                    <span className="text-base text-amber-500" aria-hidden="true">✦</span>
-                    <span className="h-px w-10 bg-pine-900/15" />
+                <div className="px-5 pb-10 pt-5 sm:px-8">
+                  {/* Top row: wax stamp + secret note */}
+                  <div className="flex items-center gap-3 text-left">
+                    <div className="relative h-16 w-16 shrink-0 -rotate-6" aria-hidden="true">
+                      <div className="absolute inset-0 rounded-full bg-gradient-to-br from-red-500 to-rose-700 shadow-md shadow-red-900/30" />
+                      <div className="absolute inset-1 rounded-full border border-dashed border-cream/50" />
+                      <div className="absolute inset-0 flex flex-col items-center justify-center text-center text-cream">
+                        <span className="text-sm leading-none">🎄</span>
+                        <span className="mt-0.5 font-display text-[7px] font-black uppercase leading-tight tracking-widest">
+                          Merry<br />Christmas
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-[11px] italic text-pine-900/45">
+                      🤫 Remember: Keep it secret, keep it magical!
+                    </p>
                   </div>
 
-                  <p className="mt-7 text-[10px] font-semibold uppercase tracking-[0.3em] text-red-600">
+                  <p className="mt-5 flex items-center justify-center gap-3 text-[10px] font-semibold uppercase tracking-[0.3em] text-red-600">
+                    <span className="h-px w-8 bg-red-200" aria-hidden="true" />
                     You&apos;re Secret Santa for
+                    <span className="h-px w-8 bg-red-200" aria-hidden="true" />
                   </p>
 
-                  <div className="mt-3 flex items-center justify-center gap-2 sm:gap-3">
-                    <Star className="h-5 w-5 shrink-0 fill-amber-400 text-amber-400" />
-                    <h2 className="min-w-0 font-display text-4xl font-black leading-tight text-pine-900 break-words sm:text-6xl">
-                      {receiver}
-                    </h2>
-                    <Star className="h-5 w-5 shrink-0 fill-amber-400 text-amber-400" />
-                  </div>
-
-                  <div className="mt-4 flex items-center justify-center gap-1.5" aria-hidden="true">
-                    <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                    <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
-                  </div>
+                  <h2 className="mt-3 font-display text-4xl font-black leading-tight text-pine-900 break-words sm:text-6xl">
+                    {receiver}
+                  </h2>
+                  <div
+                    className="mx-auto mt-3 h-1 w-16 rounded-full bg-gradient-to-r from-red-500 via-amber-400 to-emerald-500"
+                    aria-hidden="true"
+                  />
 
                   {(savedData.budget || savedData.exchangeDate || savedData.customRules) && (
-                    <div className="mt-8 rounded-2xl border border-pine-900/10 bg-cream/80 p-4 text-left sm:p-5">
-                      <p className="mb-3 text-center text-[10px] font-bold uppercase tracking-[0.3em] text-pine-900/40">
-                        The details
+                    <div className="mt-5 rounded-2xl border border-pine-900/10 bg-cream/80 p-3.5 text-left sm:p-4">
+                      <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.3em] text-pine-900/40">
+                        Rules &amp; guidelines
                       </p>
-                      <div className="flex flex-wrap justify-center gap-2">
+
+                      <div className="divide-y divide-pine-900/5">
                         {savedData.budget && (
-                          <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
-                            Minimum Budget Limit NPR {savedData.budget}
-                          </span>
+                          <div className="flex items-center justify-between gap-3 py-1.5 text-sm">
+                            <span className="text-pine-900/50">Minimum budget</span>
+                            <span className="font-bold text-amber-700">NPR {savedData.budget}</span>
+                          </div>
                         )}
                         {savedData.exchangeDate && (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs text-pine-900/60">
-                            <Calendar className="h-3.5 w-3.5" /> {savedData.exchangeDate}
-                          </span>
+                          <div className="flex items-center justify-between gap-3 py-1.5 text-sm">
+                            <span className="flex items-center gap-1 text-pine-900/50">
+                              <Calendar className="h-3.5 w-3.5" /> Exchange date
+                            </span>
+                            <span className="font-semibold text-pine-900/80">{savedData.exchangeDate}</span>
+                          </div>
+                        )}
+                        {savedData.customRules && (
+                          <div className="py-1.5 text-sm">
+                            <span className="text-pine-900/50">Additional rules</span>
+                            <p className={`mt-0.5 whitespace-pre-wrap leading-relaxed text-pine-900/70 ${rulesExpanded ? '' : 'line-clamp-3'}`}>
+                              {savedData.customRules}
+                            </p>
+                            {savedData.customRules.length > 120 && (
+                              <button
+                                onClick={() => setRulesExpanded(!rulesExpanded)}
+                                className="mt-1 text-[11px] font-semibold text-red-600 hover:underline"
+                              >
+                                {rulesExpanded ? 'Show less' : 'Show more'}
+                              </button>
+                            )}
+                          </div>
                         )}
                       </div>
-                      {savedData.customRules && (
-                        <p className="mt-3 whitespace-pre-wrap border-t border-pine-900/10 pt-3 text-sm leading-relaxed text-pine-900/70">
-                          {savedData.customRules}
-                        </p>
-                      )}
                     </div>
                   )}
-
-                  <div
-                    className="mx-auto mt-7 flex h-20 w-20 -rotate-6 items-center justify-center rounded-full border-4 border-double border-red-500/60 text-center"
-                    aria-hidden="true"
-                  >
-                    <span className="font-display text-[10px] font-black uppercase leading-tight tracking-wider text-red-600">
-                      Merry<br />Christmas
-                    </span>
-                  </div>
                 </div>
               </div>
             ) : (
