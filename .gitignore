@@ -32,9 +32,6 @@ yarn-error.log*
 .env*
 !.env.example
 
-# runtime data (participants, rules, links)
-/data/
-
 # vercel
 .vercel
 
